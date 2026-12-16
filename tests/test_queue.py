@@ -442,3 +442,22 @@ class TestLifoSQLiteQueue(LifoTestMixin, PersistentTestMixin, QueueTestMixin):
     @pytest.fixture
     def make_queue(self, qpath: Path) -> Callable[[], LifoSQLiteQueue]:
         return partial(LifoSQLiteQueue, qpath)
+
+
+@pytest.mark.parametrize("queue_cls", [FifoSQLiteQueue, LifoSQLiteQueue])
+def test_sqlite_truth_value_without_counting(
+    queue_cls: type[FifoSQLiteQueue], qpath: Path
+) -> None:
+    with mock.patch.object(queue_cls, "__len__", side_effect=AssertionError):
+        q = queue_cls(qpath)
+        assert not q
+        q.push(b"")
+        assert q
+        q.close()
+
+        q = queue_cls(qpath)
+        assert q
+        assert q.pop() == b""
+        assert not q
+        q.close()
+        assert not qpath.exists()

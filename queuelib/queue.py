@@ -291,6 +291,7 @@ class LifoDiskQueue:
 class FifoSQLiteQueue:
     _sql_create = "CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, item BLOB)"
     _sql_size = "SELECT COUNT(*) FROM queue"
+    _sql_nonempty = "SELECT 1 FROM queue LIMIT 1"
     _sql_push = "INSERT INTO queue (item) VALUES (?)"
     _sql_pop = "SELECT id, item FROM queue ORDER BY id LIMIT 1"
     _sql_del = "DELETE FROM queue WHERE id = ?"
@@ -327,10 +328,14 @@ class FifoSQLiteQueue:
             conn.execute(self._sql_clear)
 
     def close(self) -> None:
-        size = len(self)
+        empty = not self
         self._db.close()
-        if not size:
+        if empty:
             self._path.unlink()
+
+    def __bool__(self) -> bool:
+        with self._db as conn:
+            return conn.execute(self._sql_nonempty).fetchone() is not None
 
     def __len__(self) -> int:
         with self._db as conn:
